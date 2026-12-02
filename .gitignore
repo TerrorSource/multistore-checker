@@ -3,3 +3,4 @@ data/
 config/
 .DS_Store
 *.log
+.impeccable/

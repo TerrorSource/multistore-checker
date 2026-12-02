@@ -94,15 +94,12 @@ function pruneSeen(seen, maxAgeDays) {
 // --- Beschikbaarheid ----------------------------------------------------------
 //
 // Bij "geen prijs"-producten is er een belangrijk verschil tussen "niet op
-// voorraad" en "wel voorraad, maar niet te bestellen". Dat laatste is sinds
-// 2026 de normale toestand: Kruidvat weigert een artikel zonder geldige prijs
-// server-side (de winkelwagen-API antwoordt 400 "product.invalidPrice"), en
-// Trekpleister sinds de migratie naar Spartacus net zo. Het magazijn meldt
-// daarbij vaak gewoon voorraad. Voor de gebruiker is dat
+// voorraad" en "wel voorraad, maar niet te bestellen" (de winkel heeft het
+// product uit de verkoop gehaald: purchasable false). Voor de gebruiker is dat
 // onderscheid precies waar het om gaat, dus we geven het expliciet door.
 //
-//   available   -> te bestellen (dít is het moment om te proberen)
-//   unorderable -> voorraad aanwezig, maar niet te bestellen
+//   available   -> voorraad én te koop (dít is het moment om te proberen)
+//   unorderable -> voorraad aanwezig, maar niet te koop
 //   outOfStock  -> geen voorraad
 //   unknown     -> geen informatie
 const AVAILABILITY_TEXT = {
@@ -110,7 +107,7 @@ const AVAILABILITY_TEXT = {
   outOfStock: 'niet op voorraad',
   unknown: 'onbekend'
 };
-const UNORDERABLE_TEXT = 'niet bestelbaar (geen prijs)';
+const UNORDERABLE_TEXT = 'niet bestelbaar';
 
 // inStock blijft bestaan voor de filters: true = bestelbaar, false = niet
 // (uitverkocht óf niet bestelbaar), null = onbekend.
@@ -137,20 +134,24 @@ function scrapeSpartacus(html, site) {
     .map(p => {
       let link = p.url || '#';
       if (!link.startsWith('http')) link = site.domain + link;
-      // LET OP: bij deze "geen prijs"-producten is inStockFlag de indicator
-      // voor bestelbaarheid (false = de winkelwagen-API weigert het artikel
-      // met "product.invalidPrice"); stock.stockLevelStatus is magazijndata
-      // en zegt alleen of er fysiek voorraad is. Dit verschilt bewust van
-      // stores.js (stockStatusOf), waar voor normale producten juist
-      // purchasable leidend is — trek deze twee NIET gelijk zonder beide cases
-      // opnieuw te testen.
+      // Bestelbaar = voorraad (stock.stockLevelStatus) én purchasable niet
+      // false. Getest op 2026-12-02 met 14 gratis producten van Kruidvat NL:
+      // precies de producten met voorraad en purchasable true waren in de
+      // winkelwagen te krijgen. inStockFlag is GEEN signaal: dat stond bij
+      // alle 14 op false, ook bij de bestelbare (t/m 2.12.0 vielen die
+      // daardoor weg als "niet bestelbaar"). Alleen true telt nog mee.
+      // De knop op de site zelf en een anonieme winkelwagen weigeren
+      // prijsloze artikelen met 400 "product.invalidPrice"; dat zegt dus niets
+      // over de bestelbaarheid langs andere weg.
       const warehouse = p.stock && p.stock.stockLevelStatus;
-      const hasWarehouseStock = Boolean(warehouse) && warehouse !== 'outOfStock';
       let availability;
-      if (typeof p.inStockFlag === 'boolean') {
-        availability = p.inStockFlag ? 'available' : (hasWarehouseStock ? 'unorderable' : 'outOfStock');
+      if (p.inStockFlag === true) {
+        availability = 'available';
       } else if (warehouse) {
-        availability = hasWarehouseStock ? 'available' : 'outOfStock';
+        availability = warehouse === 'outOfStock' ? 'outOfStock'
+          : (p.purchasable === false ? 'unorderable' : 'available');
+      } else if (p.inStockFlag === false) {
+        availability = 'outOfStock';
       } else {
         availability = 'unknown';
       }

@@ -46,9 +46,10 @@ stellen:
 - **Gratis producten checker** (uit de multistorechecker): zoekt op alle
   drie de winkels naar producten zonder prijs ("Geen prijs aanwezig") en
   meldt die via Telegram, met eigen interval en filters. Per product staat
-  erbij of het écht te bestellen is: *op voorraad* (bestelbaar), *niet
-  bestelbaar (geen prijs)* (de winkel weigert artikelen zonder prijs
-  server-side, ook als er voorraad is) of *niet op voorraad*
+  erbij of het te bestellen is: *op voorraad* (voorraad én te koop), *niet
+  bestelbaar* (wel voorraad, maar door de winkel uit de verkoop gehaald) of
+  *niet op voorraad*. Let op: de knop op de site zelf weigert prijsloze
+  artikelen vaak stil (de winkelwagen blijft leeg)
 - **Status per winkel** op elke pagina: wanneer het laatste verzoek lukte,
   of in rood sinds wanneer er een storing is. Zowel de watchlist als de
   gratis-checker sturen één Telegram-melding per storing per winkel, en

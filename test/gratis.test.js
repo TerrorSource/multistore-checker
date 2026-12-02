@@ -27,9 +27,12 @@ beforeEach(() => {
   if (fs.existsSync(f)) fs.unlinkSync(f);
 });
 
-const kvGratis = (code, inStockFlag, stock) => kvProduct({ code, name: 'Gratis ' + code, price: { value: 0, formattedValue: '€ 0,00' }, inStockFlag, ...(stock ? { stock } : {}) });
+// De winkels zetten inStockFlag bij gratis producten altijd op false; de
+// fixtures doen dat ook. Bestelbaar = voorraad én purchasable.
+const kvGratis = (code, purchasable, stock = { stockLevelStatus: 'inStock', stockLevel: 10 }) =>
+  kvProduct({ code, name: 'Gratis ' + code, price: { value: 0, formattedValue: '€ 0,00' }, inStockFlag: false, purchasable, stock });
 
-test('Kruidvat: alleen producten zonder prijs; bestelbaarheid via inStockFlag', async () => {
+test('Kruidvat: alleen producten zonder prijs; bestelbaar = voorraad en purchasable', async () => {
   const html = spartacusHtml([kvGratis('G1', true), kvGratis('G2', false), kvProduct({ code: 'P', price: { value: 2.5 } })]);
   stores.net.fetch = makeFetch([telegramRoute(sent), [/kruidvat/, () => mockResponse(html)]]);
   const r = await gratis.runGratisCheck(config(), true);
@@ -43,16 +46,16 @@ test('Kruidvat: alleen producten zonder prijs; bestelbaarheid via inStockFlag', 
   assert.match(sent[0].text, /🆕/);
 });
 
-test('Kruidvat: onderscheid "niet bestelbaar (geen prijs)" vs "niet op voorraad"', async () => {
+test('Kruidvat: onderscheid "niet bestelbaar" vs "niet op voorraad"', async () => {
   const html = spartacusHtml([
-    kvGratis('A', false, { stockLevelStatus: 'inStock', stockLevel: 154 }),   // voorraad, API weigert (invalidPrice)
+    kvGratis('A', false, { stockLevelStatus: 'inStock', stockLevel: 154 }),   // voorraad, maar uit de verkoop
     kvGratis('B', false, { stockLevelStatus: 'outOfStock', stockLevel: 0 }),  // echt uitverkocht
     kvGratis('C', true)                                                        // bestelbaar
   ]);
   stores.net.fetch = makeFetch([telegramRoute(sent), [/kruidvat/, () => mockResponse(html)]]);
   await gratis.runGratisCheck(config({ onlyInStock: false }), true);
   const t = sent[0].text;
-  assert.match(t, /Gratis A<\/a> \(voorraad: niet bestelbaar \(geen prijs\)\)/);
+  assert.match(t, /Gratis A<\/a> \(voorraad: niet bestelbaar\)/);
   assert.match(t, /Gratis B<\/a> \(voorraad: niet op voorraad\)/);
   assert.match(t, /Gratis C<\/a> \(voorraad: op voorraad\)/);
 });
@@ -95,7 +98,35 @@ test('Trekpleister (Spartacus): eigen URL, zelfde beschikbaarheidslogica als Kru
   assert.equal(r.results[0].site, 'Trekpleister NL');
   assert.equal(r.results[0].totalFound, 2);
   assert.match(sent[0].text, /Gratis T1<\/a> \(voorraad: op voorraad\)/);
-  assert.match(sent[0].text, /Gratis T2<\/a> \(voorraad: niet bestelbaar \(geen prijs\)\)/);
+  assert.match(sent[0].text, /Gratis T2<\/a> \(voorraad: niet bestelbaar\)/);
+});
+
+test('inStockFlag false met voorraad en purchasable true is bestelbaar (Kruidvat NL, 2026-12-02)', async () => {
+  // Echte waarden van die dag: alle vier inStockFlag false.
+  const html = spartacusHtml([
+    kvGratis('3456475', true, { stockLevelStatus: 'inStock', stockLevel: 1489 }),   // OGX: wel in de wagen
+    kvGratis('6643460', true, { stockLevelStatus: 'inStock', stockLevel: 7571 }),   // Dove: wel in de wagen
+    kvGratis('6375696', false, { stockLevelStatus: 'inStock', stockLevel: 1136 }),  // Gillette-voucher: op
+    kvGratis('6283800', false, { stockLevelStatus: 'outOfStock', stockLevel: 0 })   // Moonbag: niet op voorraad
+  ]);
+  stores.net.fetch = makeFetch([telegramRoute(sent), [/kruidvat/, () => mockResponse(html)]]);
+  const r = await gratis.runGratisCheck(config(), true);
+  assert.equal(r.results[0].totalFound, 4);
+  assert.equal(r.results[0].afterFilter, 2, 'alleen bestelbaar: OGX en Dove');
+  assert.equal(r.results[0].unorderable, 1);
+  assert.match(sent[0].text, /Gratis 3456475<\/a> \(voorraad: op voorraad\)/);
+  assert.match(sent[0].text, /Gratis 6643460/);
+  assert.doesNotMatch(sent[0].text, /6375696|6283800/);
+});
+
+test('zonder voorraadgegevens: inStockFlag true telt, false is niet op voorraad, niets is onbekend', async () => {
+  const kaal = (code, extra) => ({ code, name: 'Gratis ' + code, url: '/p/' + code, price: { value: 0 }, ...extra });
+  const html = spartacusHtml([kaal('X', { inStockFlag: true }), kaal('Y', { inStockFlag: false }), kaal('Z', {})]);
+  stores.net.fetch = makeFetch([telegramRoute(sent), [/kruidvat/, () => mockResponse(html)]]);
+  await gratis.runGratisCheck(config({ onlyInStock: false }), true);
+  assert.match(sent[0].text, /Gratis X<\/a> \(voorraad: op voorraad\)/);
+  assert.match(sent[0].text, /Gratis Y<\/a> \(voorraad: niet op voorraad\)/);
+  assert.match(sent[0].text, /Gratis Z<\/a> \(voorraad: onbekend\)/);
 });
 
 test('storing: één melding per winkel, geen "0 gevonden", herstel is stil', async () => {

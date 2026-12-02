@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.13.0] — 2026-12-02
+
+### Gratis-checker miste bestelbare producten
+- **Bestelbaarheid komt nu uit voorraad + `purchasable`** in plaats van
+  `inStockFlag`. Dat veld bleek bij gratis producten altijd op `false` te
+  staan, ook bij producten die wel in de winkelwagen te krijgen zijn
+  (gemeld bij OGX Argan Oil Shampoo `3456475`; Dove `6643460` en Weleda
+  `6688127` net zo). Met "Alleen bestelbare producten" aan vielen die
+  daardoor stil weg als "niet bestelbaar". Nagelopen op 2026-12-02 met alle
+  14 gratis producten van Kruidvat NL: precies de producten met voorraad en
+  `purchasable: true` waren te bestellen.
+- "niet bestelbaar (geen prijs)" heet nu **"niet bestelbaar"** en betekent:
+  wel voorraad, maar door de winkel uit de verkoop gehaald
+  (`purchasable: false`).
+- Gevolg bij de eerste check na de update: producten die eerder wegvielen
+  worden nu gemeld (bij "alleen nieuwe melden" als 🆕).
+
+### Tests
+- 65 tests (was 63), waaronder de echte waarden van 2026-12-02.
+- Hersteld: de test voor de Chrome-versie hing van de datum af en faalde
+  zodra de berekende versie de 158 uit de test inhaalde; daardoor zou de
+  build op GitHub zijn gestrand.
+
+### Buiten de image
+- `.impeccable/` (map van een ontwerp-plugin) staat in `.gitignore`.
+
 ## [2.12.0] — 2026-11-10
 
 ### Browserversie komt nu van Google

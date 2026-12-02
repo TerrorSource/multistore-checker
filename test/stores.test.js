@@ -317,42 +317,46 @@ test('withRetry probeert één keer opnieuw en geeft daarna op', async () => {
 
 test('Chrome-versie komt van Google; bij een fout blijft de laatst bekende staan', async () => {
   const google = (body, opts) => [/versionhistory\.googleapis\.com/, () => mockResponse(body, opts)];
-  const fetchMock = makeFetch([google({ versions: [{ version: '158.0.8127.18' }] }), [/api\.iciparisxl\.nl/, () => mockResponse(apiSearch([]))]]);
+  // Altijd boven de berekende versie van vandaag: bij een fout valt de app
+  // terug op de berekening zodra die hoger is, en met vaste nummers ging deze
+  // test daardoor vanzelf falen toen de berekening de 158 inhaalde.
+  const G = stores.currentChromeMajor() + 5;
+  const fetchMock = makeFetch([google({ versions: [{ version: `${G}.0.8127.18` }] }), [/api\.iciparisxl\.nl/, () => mockResponse(apiSearch([]))]]);
   stores.net.fetch = fetchMock;
   let info = await stores.refreshChromeVersion();
-  assert.equal(info.major, 158);
+  assert.equal(info.major, G);
   assert.equal(info.source, 'google');
-  assert.equal(stores.CHROME_MAJOR, 158);
-  assert.match(stores.BROWSER_HEADERS['User-Agent'], /Chrome\/158\.0\.0\.0/);
-  assert.match(stores.BROWSER_HEADERS['sec-ch-ua'], /"Google Chrome";v="158"/);
+  assert.equal(stores.CHROME_MAJOR, G);
+  assert.match(stores.BROWSER_HEADERS['User-Agent'], new RegExp(`Chrome/${G}\\.0\\.0\\.0`));
+  assert.match(stores.BROWSER_HEADERS['sec-ch-ua'], new RegExp(`"Google Chrome";v="${G}"`));
   // Ook de API-verzoeken (ICI) gebruiken meteen de nieuwe versie.
   await stores.searchProducts('ici', 'x');
   const apiCall = fetchMock.calls.find(c => c.url.includes('iciparisxl'));
-  assert.match(apiCall.options.headers['User-Agent'], /Chrome\/158\./);
+  assert.match(apiCall.options.headers['User-Agent'], new RegExp(`Chrome/${G}\\.`));
   assert.equal(apiCall.options.headers['Accept'], 'application/json, text/plain, */*');
 
   stores.net.fetch = makeFetch([google('', { ok: false, status: 500 })]);
   info = await stores.refreshChromeVersion();
-  assert.equal(info.major, 158, 'Google onbereikbaar: versie blijft');
+  assert.equal(info.major, G, 'Google onbereikbaar: versie blijft');
   assert.match(info.lastError, /HTTP 500/);
 
   stores.net.fetch = makeFetch([google({ versions: [{ version: '12.0.1' }] })]);
   info = await stores.refreshChromeVersion();
-  assert.equal(info.major, 158, 'onzinnig antwoord wordt genegeerd');
+  assert.equal(info.major, G, 'onzinnig antwoord wordt genegeerd');
   assert.match(info.lastError, /onverwachte versie/);
 
-  stores.net.fetch = makeFetch([google({ versions: [{ version: '159.0.1.2' }] })]);
+  stores.net.fetch = makeFetch([google({ versions: [{ version: `${G + 1}.0.1.2` }] })]);
   info = await stores.refreshChromeVersion();
-  assert.equal(info.major, 159);
+  assert.equal(info.major, G + 1);
   assert.equal(info.lastError, null);
 
   // CHROME_VERSION gaat altijd voor en Google wordt dan niet geraadpleegd.
   const geenVerkeer = makeFetch([]);
   stores.net.fetch = geenVerkeer;
-  process.env.CHROME_VERSION = '170';
+  process.env.CHROME_VERSION = String(G + 10);
   info = await stores.refreshChromeVersion();
   delete process.env.CHROME_VERSION;
-  assert.equal(info.major, 170);
+  assert.equal(info.major, G + 10);
   assert.equal(info.source, 'env');
   assert.equal(geenVerkeer.calls.length, 0);
 });
