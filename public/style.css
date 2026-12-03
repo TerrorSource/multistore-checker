@@ -251,8 +251,9 @@ input:focus, select:focus { outline: none; border-color: var(--kv-red); box-shad
   font-weight: 700;
 }
 .badge.promo { background: var(--kv-red); color: #fff; }
-.badge.nostock { background: #eceef2; color: #798; color: #6b7280; }
+.badge.nostock { background: #eceef2; color: #4b5563; }
 .badge.site { background: #e8f0fa; color: var(--kv-blue); }
+.badge.ok { background: #e3f4ea; color: #12693d; }
 .badge.err { background: #fdecec; color: var(--kv-red-dark); }
 
 .product-actions { flex: none; display: flex; gap: 6px; }
@@ -347,4 +348,8 @@ input:focus, select:focus { outline: none; border-color: var(--kv-red); box-shad
   .search-row select { width: 100%; }
   .product-row { flex-wrap: wrap; }
   .brand .brand-kv { font-size: 22px; }
+  /* Vier tabbladen passen alleen met minder ruimte eromheen; schuiven binnen
+     de balk is het vangnet, zodat de pagina zelf nooit breder wordt. */
+  .topnav { overflow-x: auto; }
+  .topnav a { padding: 8px 9px; font-size: 13px; }
 }

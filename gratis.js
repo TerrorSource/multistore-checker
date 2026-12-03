@@ -159,6 +159,8 @@ function scrapeSpartacus(html, site) {
         name: p.name || 'Onbekend',
         link,
         code: String(p.code || 'onbekend'),
+        // Voor de pagina "Gratis producten" op het dashboard.
+        image: stores.mapSpartacusProduct(p, site).image,
         availability,
         inStock: inStockOf(availability)
       };
@@ -283,7 +285,10 @@ async function runGratisCheck(config, isManual = false) {
       totalFound: products.length,
       afterFilter: filtered.length,
       unorderable,
-      newCount: filtered.filter(p => p.isNew).length
+      newCount: filtered.filter(p => p.isNew).length,
+      // Alles wat gevonden is, ongeacht de filters: de pagina "Gratis
+      // producten" toont deze lijst en filtert zelf op bestelbaarheid.
+      products
     });
 
     if (toReport.length === 0) {

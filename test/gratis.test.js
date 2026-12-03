@@ -117,6 +117,13 @@ test('inStockFlag false met voorraad en purchasable true is bestelbaar (Kruidvat
   assert.match(sent[0].text, /Gratis 3456475<\/a> \(voorraad: op voorraad\)/);
   assert.match(sent[0].text, /Gratis 6643460/);
   assert.doesNotMatch(sent[0].text, /6375696|6283800/);
+  // Het resultaat bevat álle gevonden producten (voor de pagina "Gratis
+  // producten"), ook wat het filter voor Telegram weglaat.
+  const ps = r.results[0].products;
+  assert.deepEqual(ps.map(p => p.availability), ['available', 'available', 'unorderable', 'outOfStock']);
+  assert.equal(ps[0].image, 'https://img/1.jpg');
+  assert.equal(ps[0].link, 'https://www.kruidvat.nl/p/1000001');
+  assert.equal(ps[0].isNew, true);
 });
 
 test('zonder voorraadgegevens: inStockFlag true telt, false is niet op voorraad, niets is onbekend', async () => {

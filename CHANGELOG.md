@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.14.0] — 2026-12-03
+
+### Nieuw tabblad "Gratis producten"
+- **Tabblad "Gratis producten"** tussen "Zoeken" en "Gevolgde producten": de
+  gratis producten uit de laatste gratis-check, met afbeelding, winkel,
+  productcode en of ze te bestellen zijn. Standaard alleen de bestelbare; met
+  een vinkje ook de producten die niet te bestellen of niet op voorraad zijn.
+  Bovenaan staat per winkel hoeveel er bestelbaar zijn (of dat er een storing
+  is) en wanneer de laatste check was.
+- "Controleer nu" op die pagina start de gratis-check (en stuurt zoals altijd
+  ook het Telegram-bericht). Na een geplande check ververst de lijst vanzelf.
+- De lijst blijft bewaard over een herstart (`state.json`). Direct na de
+  update is hij nog leeg, tot de eerste gratis-check.
+- Nieuw: `GET /api/gratis` (laatste check met alle gevonden producten).
+  `/api/status` bevat de productlijsten bewust niet.
+
+### Kleiner
+- Vier tabbladen passen ook op een telefoon (minder ruimte rond de tabs).
+- Het grijze label "niet op voorraad" heeft donkerder tekst (beter leesbaar).
+
+### Tests
+- 66 tests (was 65): de pagina, `/api/gratis` en de productlijst in het
+  resultaat van de gratis-check.
+
 ## [2.13.0] — 2026-12-02
 
 ### Gratis-checker miste bestelbare producten

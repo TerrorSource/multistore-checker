@@ -50,6 +50,8 @@ stellen:
   bestelbaar* (wel voorraad, maar door de winkel uit de verkoop gehaald) of
   *niet op voorraad*. Let op: de knop op de site zelf weigert prijsloze
   artikelen vaak stil (de winkelwagen blijft leeg)
+- **Gratis producten** (eigen pagina): de gratis producten uit de laatste
+  gratis-check, standaard alleen de bestelbare, met een vinkje ook de rest
 - **Status per winkel** op elke pagina: wanneer het laatste verzoek lukte,
   of in rood sinds wanneer er een storing is. Zowel de watchlist als de
   gratis-checker sturen één Telegram-melding per storing per winkel, en

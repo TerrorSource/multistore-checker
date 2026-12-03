@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multistore Checker — Gratis producten</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-kv">multistore</span><span class="brand-pw">Checker</span></div>
+      <nav class="topnav">
+        <a href="/">Zoeken</a>
+        <a href="/gratis">Gratis producten</a>
+        <a href="/gevolgd">Gevolgde producten</a>
+        <a href="/instellingen">Instellingen</a>
+      </nav>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="warning-banner" id="telegramWarning" hidden></div>
+    <div class="site-health standalone" id="siteHealth" hidden></div>
+    <div class="card">
+      <h2 id="gratisTitle">Gratis producten</h2>
+      <div class="filter-row">
+        <input type="checkbox" id="showUnorderable">
+        <label for="showUnorderable">Toon ook producten die niet te bestellen zijn</label>
+      </div>
+      <div class="result-summary" id="gratisSummary" hidden></div>
+      <div class="product-list" id="gratisList">
+        <div class="empty-note">Laden...</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnGratisNow">Controleer nu</button>
+      </div>
+      <div class="empty-note">"Controleer nu" stuurt ook het Telegram-bericht. Winkels en interval stel je in bij <a href="/instellingen">Instellingen</a>.</div>
+    </div>
+
+    <footer class="app-footer">multistore-checker <span id="appVersion">v…</span><span id="chromeNotice"></span><span id="updateNotice"></span></footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/app.js"></script>
+  <script>
+    // Resultaat van de laatste gratis-check: { lastCheck, results: [{ site,
+    // error, errorMessage, products: [{ name, link, code, image, availability,
+    // inStock, isNew }] }] }.
+    let gratis = null;
+
+    const AVAILABILITY_BADGE = {
+      available: '<span class="badge ok">bestelbaar</span>',
+      unorderable: '<span class="badge nostock">niet bestelbaar</span>',
+      outOfStock: '<span class="badge nostock">niet op voorraad</span>',
+      unknown: '<span class="badge nostock">voorraad onbekend</span>'
+    };
+
+    function renderGratis() {
+      const list = document.getElementById('gratisList');
+      const summary = document.getElementById('gratisSummary');
+      const title = document.getElementById('gratisTitle');
+      const results = (gratis && gratis.results) || [];
+      // Een resultaat van vóór 2.14.0 heeft nog geen productlijst.
+      if (!gratis || !gratis.lastCheck || !results.some(r => r.error || Array.isArray(r.products))) {
+        title.textContent = 'Gratis producten';
+        summary.hidden = true;
+        list.innerHTML = '<div class="empty-note">Nog geen gratis-check gedaan sinds deze versie. Druk op "Controleer nu".</div>';
+        return;
+      }
+      const showAll = document.getElementById('showUnorderable').checked;
+      const all = results.flatMap(r => (r.products || []).map(p => ({ ...p, site: r.site })));
+      // Zelfde grens als het filter "Alleen bestelbare producten": bestelbaar
+      // en onbekend tellen mee, uitverkocht en niet bestelbaar niet.
+      const orderable = all.filter(p => p.inStock !== false);
+      const shown = showAll ? all : orderable;
+      title.textContent = `Gratis producten (${orderable.length} bestelbaar)`;
+
+      const parts = [`Laatste check: <b>${formatTime(gratis.lastCheck)}</b>`];
+      for (const r of results) {
+        parts.push(r.error
+          ? `<span class="site-state error">${esc(r.site)}: storing (${esc(r.errorMessage || 'onbekende fout')})</span>`
+          : `${esc(r.site)}: ${(r.products || []).filter(p => p.inStock !== false).length} van ${r.totalFound} bestelbaar`);
+      }
+      summary.innerHTML = parts.join(' · ');
+      summary.hidden = false;
+
+      if (shown.length === 0) {
+        list.innerHTML = `<div class="empty-note">${all.length === 0
+          ? 'Geen gratis producten gevonden.'
+          : `Geen enkel gratis product is nu te bestellen (${all.length} gevonden). Zet het vinkje hierboven aan om ze toch te zien.`}</div>`;
+        return;
+      }
+      list.innerHTML = shown.map(p => `<div class="product-row">
+          ${productImageHtml(p)}
+          <div class="product-info">
+            <div class="pname"><a href="${esc(p.link || '#')}" target="_blank" rel="noopener">${esc(p.name)}</a></div>
+            <div class="pmeta">
+              <span class="badge site">${esc(p.site)}</span>
+              ${AVAILABILITY_BADGE[p.availability] || AVAILABILITY_BADGE.unknown}
+              ${p.isNew ? '<span class="badge promo">nieuw</span>' : ''}
+              <span>code ${esc(p.code)}</span>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    async function loadGratis() {
+      try {
+        const res = await fetch('/api/gratis');
+        gratis = await res.json();
+        renderGratis();
+      } catch (err) {
+        document.getElementById('gratisList').innerHTML = '<div class="empty-note">Gratis producten laden mislukt.</div>';
+      }
+    }
+
+    document.getElementById('showUnorderable').addEventListener('change', renderGratis);
+
+    document.getElementById('btnGratisNow').addEventListener('click', async () => {
+      const btn = document.getElementById('btnGratisNow');
+      btn.disabled = true;
+      btn.textContent = 'Bezig...';
+      showToast('Gratis-check gestart...', 'info');
+      try {
+        const res = await fetch('/api/gratis-check', { method: 'POST' });
+        const result = await res.json();
+        if (result.success) {
+          const n = (result.results || []).reduce((s, r) => s + (r.afterFilter || 0), 0);
+          showToast(`Gratis-check voltooid: ${n} gemeld`, 'success');
+        } else if (result.busy) {
+          showToast('Er loopt al een gratis-check; de lijst wordt vanzelf ververst als die klaar is.', 'info');
+        } else {
+          showToast('Gratis-check mislukt: ' + (result.error || 'onbekende fout'), 'error');
+        }
+      } catch (err) {
+        showToast('Gratis-check mislukt: server niet bereikbaar', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Controleer nu';
+      }
+      loadGratis();
+    });
+
+    // Na een geplande check op de achtergrond de lijst verversen.
+    let lastStamp = null;
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const s = await res.json();
+        applyStatus(s);
+        const stamp = s.gratis && s.gratis.lastCheck;
+        if (stamp && stamp !== lastStamp) {
+          if (lastStamp !== null) loadGratis();
+          lastStamp = stamp;
+        }
+      } catch { /* stil */ }
+    }
+
+    loadGratis();
+    pollStatus();
+    setInterval(pollStatus, 15000);
+  </script>
+</body>
+</html>

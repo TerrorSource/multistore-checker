@@ -204,3 +204,27 @@ test('status toont welke Chrome-versie in de browserheaders zit', async () => {
   assert.equal(s.chrome.major, stores.CHROME_MAJOR);
   assert.ok(['env', 'google', 'berekend'].includes(s.chrome.source));
 });
+
+test('pagina en API "Gratis producten": producten van de laatste check, niet in /api/status', async () => {
+  require('../gratis').settings.siteDelayMs = 0;
+  const page = await fetch(base + '/gratis');
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /<a href="\/gratis">Gratis producten<\/a>/);
+  assert.deepEqual((await get('/api/gratis')).results, [], 'vóór de eerste check leeg');
+
+  const gratisProduct = (code, purchasable, status) => kvProduct({ code, name: 'Gratis ' + code, price: { value: 0 }, inStockFlag: false, purchasable, stock: { stockLevelStatus: status } });
+  const html = spartacusHtml([gratisProduct('G1', true, 'inStock'), gratisProduct('G2', false, 'outOfStock')]);
+  stores.net.fetch = makeFetch([['api.telegram.org', () => mockResponse({ ok: true })], [/kruidvat\.nl/, () => mockResponse(html)]]);
+  await post('/api/config', { telegramTargets: [{ botId: 'B', chatId: 'C' }], gratis: { sitesEnabled: ['nl'] } });
+  const r = await post('/api/gratis-check');
+  assert.equal(r.success, true);
+
+  const g = await get('/api/gratis');
+  assert.ok(g.lastCheck);
+  assert.equal(g.results[0].site, 'Kruidvat NL');
+  assert.deepEqual(g.results[0].products.map(p => [p.code, p.availability, p.inStock]), [['G1', 'available', true], ['G2', 'outOfStock', false]]);
+  const s = await get('/api/status');
+  assert.equal(s.gratis.lastResult.results[0].totalFound, 2);
+  assert.equal(s.gratis.lastResult.results[0].products, undefined, 'status blijft klein');
+  await post('/api/config', { telegramTargets: [] });
+});

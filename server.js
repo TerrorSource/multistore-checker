@@ -491,6 +491,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Nette URL's voor de aparte pagina's.
 app.get('/gevolgd', (req, res) => res.sendFile(path.join(__dirname, 'public', 'gevolgd.html')));
+app.get('/gratis', (req, res) => res.sendFile(path.join(__dirname, 'public', 'gratis.html')));
 app.get('/instellingen', (req, res) => res.sendFile(path.join(__dirname, 'public', 'instellingen.html')));
 // Browsers die geen <link rel="icon"> lezen vragen /favicon.ico op.
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/favicon.svg'));
@@ -681,6 +682,18 @@ app.post('/api/gratis-check', async (req, res) => {
   res.json(result);
 });
 
+// Laatste gratis-check mét de gevonden producten, voor de pagina "Gratis
+// producten". /api/status laat de productlijsten bewust weg: dat wordt door
+// elke pagina elke 15 seconden opgehaald.
+app.get('/api/gratis', (req, res) => {
+  res.json({
+    active: Boolean(config.gratis && config.gratis.active),
+    checkRunning: gratisCheckRunning,
+    lastCheck: lastGratisResult ? lastGratisResult.timestamp : null,
+    results: (lastGratisResult && lastGratisResult.results) || []
+  });
+});
+
 app.post('/api/test-telegram', async (req, res) => {
   const targets = validTargets(config);
   if (targets.length === 0) {
@@ -719,7 +732,10 @@ app.get('/api/status', (req, res) => {
       active: Boolean(config.gratis && config.gratis.active),
       checkRunning: gratisCheckRunning,
       lastCheck: lastGratisResult ? lastGratisResult.timestamp : null,
-      lastResult: lastGratisResult
+      lastResult: lastGratisResult && {
+        ...lastGratisResult,
+        results: (lastGratisResult.results || []).map(({ products, ...rest }) => rest)
+      }
     },
     telegram: watcher.getTelegramState(),
     update: updateInfo,
